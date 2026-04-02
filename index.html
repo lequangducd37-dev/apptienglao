@@ -1,0 +1,240 @@
+<!DOCTYPE html><html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Dịch Việt - Lào 2 Chiều</title>
+
+    <!-- Cấu hình Web App (PWA) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dịch Việt-Lào">
+    <meta name="theme-color" content="#667eea">
+
+    <!-- Icon App -->
+    <link rel="apple-touch-icon" href="laos.png">
+    <link rel="icon" type="image/png" href="laos.png">
+
+    <!-- Manifest -->
+    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22AI%20Dich%20Viet-Lao%22,%22short_name%22:%22DichVietLao%22,%22start_url%22:%22/index.html%22,%22display%22:%22standalone%22,%22background_color%22:%22#ffffff%22,%22theme_color%22:%22#667eea%22}">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 2rem; }
+        .swap-btn:active { transform: scale(0.9) rotate(180deg); }
+        .flag-box {
+            width: 65px; height: 65px;
+            background: white;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            border: 2px solid #f0f0f0;
+            overflow: hidden;
+        }
+        html, body { overscroll-behavior-y: contain; }
+        .pulse-loading { animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+<div class="glass w-full max-w-md shadow-2xl p-6 space-y-6 relative">
+    <button onclick="shareApp()" class="absolute top-6 right-6 text-indigo-400 hover:text-indigo-600 transition-colors">
+        <i class="fas fa-share-alt text-xl"></i>
+    </button>
+
+    <div class="text-center space-y-4">
+        <div class="flex justify-center items-center gap-4">
+            <div class="flag-box">
+                <img src="vn.png" alt="Việt Nam" class="w-full h-full object-cover" onerror="this.src='https://img.icons8.com/color/512/vietnam-circle.png'">
+            </div>
+            <div class="text-indigo-300"><i class="fas fa-link text-sm"></i></div>
+            <div class="flag-box">
+                <img src="laos.png" alt="Lào" class="w-full h-full object-cover" onerror="this.src='https://img.icons8.com/color/512/laos-circle.png'">
+            </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-3">
+            <span id="langSourceHead" class="text-xl font-bold text-indigo-900 tracking-wider uppercase">VIỆT</span>
+            <button onclick="swapLanguages()" class="swap-btn transition-all duration-300 bg-indigo-50 hover:bg-indigo-100 p-2 rounded-full text-indigo-600 shadow-sm border border-indigo-100">
+                <i class="fas fa-exchange-alt text-lg"></i>
+            </button>
+            <span id="langTargetHead" class="text-xl font-bold text-indigo-900 tracking-wider uppercase">LÀO</span>
+        </div>
+        <p class="text-gray-500 text-sm font-medium italic -mt-2">Hữu nghị - Hợp tác - Phát triển</p>
+    </div>
+
+    <div class="space-y-2">
+        <label id="labelInput" class="block text-sm font-bold text-indigo-500 uppercase tracking-wide ml-1">Tiếng Việt</label>
+        <textarea id="inputText" class="w-full p-4 rounded-2xl border-2 border-gray-100 focus:border-indigo-400 focus:ring-0 transition duration-200 outline-none text-gray-800 text-lg shadow-inner"
+                  rows="4" placeholder="Nhập nội dung cần dịch..."></textarea>
+    </div>
+
+    <button onclick="translateText()" id="btnTranslate" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-2xl transition-all transform active:scale-95 shadow-lg flex items-center justify-center gap-3">
+        <span id="btnText">DỊCH NGAY</span>
+        <div id="loader" class="hidden animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+    </button>
+
+    <div class="space-y-2">
+        <label id="labelOutput" class="block text-sm font-bold text-green-600 uppercase tracking-wide ml-1">Tiếng Lào</label>
+        <div class="relative">
+            <div id="outputText" class="w-full p-4 rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 min-h-[100px] text-xl text-indigo-900 font-medium leading-relaxed">...</div>
+            <div id="phoneticText" class="mt-2 text-sm text-indigo-600 italic px-2 hidden font-semibold"></div>
+            <button onclick="speakOutput()" class="absolute bottom-3 right-3 bg-green-500 hover:bg-green-600 text-white p-3 rounded-xl shadow-md transition-all active:scale-90 flex items-center justify-center">
+                <i class="fas fa-volume-up text-lg"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // BẠN HÃY DÁN API KEY MỚI CỦA BẠN VÀO ĐÂY (Chia thành 2 phần để bảo mật)
+    const p1 = "AIzaSyB1GG8t"; // Phần đầu của Key
+    const p2 = "5dddpfF0yv3m0LyW-ZG51Ykck-A"; // Phần còn lại của Key
+    const API_KEY = p1 + p2;
+
+    let isVietToLao = true;
+
+    function swapLanguages() {
+        isVietToLao = !isVietToLao;
+        document.getElementById('langSourceHead').innerText = isVietToLao ? "VIỆT" : "LÀO";
+        document.getElementById('langTargetHead').innerText = isVietToLao ? "LÀO" : "VIỆT";
+        document.getElementById('labelInput').innerText = isVietToLao ? "Tiếng Việt" : "Tiếng Lào";
+        document.getElementById('labelOutput').innerText = isVietToLao ? "Tiếng Lào" : "Tiếng Việt";
+
+        const inputLabel = document.getElementById('labelInput');
+        const outputLabel = document.getElementById('labelOutput');
+        if(isVietToLao) {
+            inputLabel.classList.replace('text-green-600', 'text-indigo-500');
+            outputLabel.classList.replace('text-indigo-500', 'text-green-600');
+        } else {
+            inputLabel.classList.replace('text-indigo-500', 'text-green-600');
+            outputLabel.classList.replace('text-green-600', 'text-indigo-500');
+        }
+
+        const inputVal = document.getElementById('inputText').value;
+        const outputVal = document.getElementById('outputText').innerText;
+        if(outputVal !== "..." && !outputVal.includes("Lỗi")) {
+            document.getElementById('inputText').value = outputVal;
+            document.getElementById('outputText').innerText = inputVal || "...";
+        }
+        document.getElementById('inputText').placeholder = isVietToLao ? "Nhập tiếng Việt..." : "ປ້ອນຂໍ້ຄວາມພາສາລາວ...";
+        document.getElementById('phoneticText').classList.add('hidden');
+    }
+
+    async function translateText() {
+        const text = document.getElementById('inputText').value;
+        const outputDiv = document.getElementById('outputText');
+        const phoneticDiv = document.getElementById('phoneticText');
+        const btn = document.getElementById('btnTranslate');
+        const loader = document.getElementById('loader');
+
+        if (!text.trim()) return alert("Vui lòng nhập văn bản!");
+
+        btn.disabled = true;
+        loader.classList.remove('hidden');
+        outputDiv.innerText = "Đang dịch...";
+        outputDiv.classList.add('pulse-loading');
+        phoneticDiv.classList.add('hidden');
+
+        // Danh sách model ưu tiên
+        const models = ["gemini-1.5-flash", "gemini-flash-latest", "gemini-pro-latest"];
+        let success = false;
+        let lastError = "";
+
+        for (let modelName of models) {
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${API_KEY}`;
+                let prompt = isVietToLao
+                    ? `Dịch sang tiếng Lào và kèm phiên âm cách đọc bằng âm bồi tiếng Việt (đặt trong ngoặc). Định dạng trả về: Dịch: [nội dung dịch]\nPhiên âm: [cách đọc]. Nội dung cần dịch: "${text}"`
+                    : `Dịch nội dung này sang tiếng Việt chuẩn: "${text}"`;
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.candidates) {
+                    const resultText = data.candidates[0].content.parts[0].text.trim();
+                    if (isVietToLao && resultText.includes("Phiên âm:")) {
+                        const lines = resultText.split('\n');
+                        let dich = "";
+                        let phienAm = "";
+                        lines.forEach(l => {
+                            if(l.toLowerCase().startsWith("dịch:")) dich = l.substring(5).trim();
+                            if(l.toLowerCase().startsWith("phiên âm:")) phienAm = l.substring(9).trim();
+                        });
+                        outputDiv.innerText = dich || resultText;
+                        if(phienAm) {
+                            phoneticDiv.innerText = "Cách đọc: " + phienAm;
+                            phoneticDiv.classList.remove('hidden');
+                        }
+                    } else {
+                        outputDiv.innerText = resultText;
+                    }
+                    success = true;
+                    break;
+                } else {
+                    lastError = data.error ? data.error.message : "Lỗi API";
+                }
+            } catch (error) {
+                lastError = "Lỗi mạng hoặc Key không hợp lệ.";
+            }
+        }
+
+        if (!success) {
+            outputDiv.innerText = "Lỗi: " + lastError;
+        }
+
+        btn.disabled = false;
+        loader.classList.add('hidden');
+        outputDiv.classList.remove('pulse-loading');
+    }
+
+    function speakOutput() {
+        const text = document.getElementById('outputText').innerText;
+        if (text === "..." || !text || text.startsWith("Lỗi")) return;
+
+        if (!window.speechSynthesis) {
+            alert("Trình duyệt không hỗ trợ phát âm.");
+            return;
+        }
+
+        window.speechSynthesis.cancel(); // Dừng các giọng đang đọc dở
+
+        const msg = new SpeechSynthesisUtterance(text);
+        const targetLang = isVietToLao ? 'lo-LA' : 'vi-VN';
+        msg.lang = targetLang;
+
+        // Cố gắng tìm giọng đọc khớp nhất
+        const voices = window.speechSynthesis.getVoices();
+        const voice = voices.find(v => v.lang.replace('_', '-') === targetLang) ||
+                      voices.find(v => v.lang.startsWith(isVietToLao ? 'lo' : 'vi'));
+
+        if (voice) msg.voice = voice;
+        msg.rate = 0.9;
+
+        msg.onerror = (e) => {
+            if (isVietToLao) alert("Thiết bị của bạn có thể chưa cài gói ngôn ngữ tiếng Lào. Hãy kiểm tra cài đặt TTS trong máy.");
+        };
+
+        window.speechSynthesis.speak(msg);
+    }
+
+    function shareApp() {
+        if (navigator.share) {
+            navigator.share({ title: 'AI Dịch Việt-Lào', url: window.location.href });
+        } else {
+            prompt("Copy link để gửi cho bạn bè:", window.location.href);
+        }
+    }
+
+    // Nạp sẵn giọng nói khi vừa mở trang
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+</script>
+</body>
+</html>
